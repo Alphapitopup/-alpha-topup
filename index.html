@@ -17,7 +17,7 @@ button:disabled{background:#999}
 .card{background:#fff;border-radius:8px;padding:14px;margin-top:12px}
 .req{padding:6px 0;border-bottom:1px solid #eee}
 #who{text-align:center;color:#555;word-break:break-all}
-#msg{margin-top:20px;text-align:center;font-weight:bold}
+#msg{margin-top:20px;text-align:center;font-weight:bold;word-break:break-word}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -30,6 +30,7 @@ button:disabled{background:#999}
 <input id="email" type="email" placeholder="you@example.com">
 <label>Password</label>
 <input id="pass" type="password" placeholder="At least 6 characters">
+<label style="font-weight:normal"><input id="showp" type="checkbox" style="width:auto;margin-right:8px">Show password</label>
 <button id="login">Log in</button>
 <button id="signup" class="alt">Create account</button>
 </div>
@@ -71,17 +72,27 @@ button:disabled{background:#999}
 </div>
 
 <div id="msg"></div>
+<p class="tag" style="margin-top:30px">Version 3</p>
 
 <script>
+function $(i){return document.getElementById(i)}
+function say(t,c){$("msg").style.color=c||"#555";$("msg").textContent=t}
+window.onerror=function(m,u,l){say("Error: "+m+" (line "+l+")","#c00")};
+window.addEventListener("unhandledrejection",function(e){
+  say("Error: "+((e.reason&&e.reason.message)||e.reason),"#c00");
+});
+
 var sb=supabase.createClient("https://iomxvvqyiwggevrwsefr.supabase.co","sb_publishable_MU02XxqcfZgBunXhttTlqQ_nm7SAOW1");
 var API="https://alpha-topup-backend-qdef.vercel.app/api/buy";
 var BANK={name:"YOUR BANK NAME",number:"YOUR ACCOUNT NUMBER",holder:"YOUR ACCOUNT NAME"};
-function $(i){return document.getElementById(i)}
-function say(t,c){$("msg").style.color=c||"#555";$("msg").textContent=t}
 
 $("bk").textContent=BANK.name;
 $("an").textContent=BANK.number;
 $("ah").textContent=BANK.holder;
+
+$("showp").onchange=function(){
+  $("pass").type=this.checked?"text":"password";
+};
 
 function show(s){
   if(s){
@@ -115,18 +126,22 @@ async function loadReqs(){
 
 $("login").onclick=async function(){
   say("Please wait...");
-  var r=await sb.auth.signInWithPassword({email:$("email").value,password:$("pass").value});
-  if(r.error){say(r.error.message,"#c00");return}
-  say("");
-  show(r.data.session);
+  try{
+    var r=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("pass").value});
+    if(r.error){say(r.error.message,"#c00");return}
+    say("");
+    show(r.data.session);
+  }catch(e){say("Error: "+e.message,"#c00")}
 };
 
 $("signup").onclick=async function(){
   say("Please wait...");
-  var r=await sb.auth.signUp({email:$("email").value,password:$("pass").value});
-  if(r.error){say(r.error.message,"#c00");return}
-  if(r.data.session){say("");show(r.data.session)}
-  else say("Account created. Check your email to confirm, then log in.","#0a5");
+  try{
+    var r=await sb.auth.signUp({email:$("email").value.trim(),password:$("pass").value});
+    if(r.error){say(r.error.message,"#c00");return}
+    if(r.data.session){say("");show(r.data.session)}
+    else say("Account created. Check your email to confirm, then log in.","#0a5");
+  }catch(e){say("Error: "+e.message,"#c00")}
 };
 
 $("logout").onclick=async function(){
@@ -169,4 +184,15 @@ $("btn").onclick=async function(){
       body:JSON.stringify({network:$("net").value,phone:$("phone").value,amount:$("amt").value})
     });
     var d=await r.json();
-    if(d.ok){say(d.m
+    if(d.ok){say(d.message,"#0a5")}else{say(d.error||"Something went wrong","#c00")}
+  }catch(e){
+    say("Network error. Try again.","#c00");
+  }
+  $("btn").disabled=false;
+  loadBal();
+};
+
+sb.auth.getSession().then(function(r){show(r.data.session)});
+</script>
+</body>
+</html>
