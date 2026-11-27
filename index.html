@@ -14,6 +14,8 @@ button{background:#0a5;color:#fff;border:0;margin-top:20px;font-weight:bold}
 button.alt{background:#fff;color:#0a5;border:1px solid #0a5}
 button:disabled{background:#999}
 .wallet{background:#fff;border-radius:8px;padding:14px;margin-top:12px;text-align:center}
+.card{background:#fff;border-radius:8px;padding:14px;margin-top:12px}
+.req{padding:6px 0;border-bottom:1px solid #eee}
 #who{text-align:center;color:#555;word-break:break-all}
 #msg{margin-top:20px;text-align:center;font-weight:bold}
 </style>
@@ -35,6 +37,24 @@ button:disabled{background:#999}
 <div id="app" style="display:none">
 <p id="who"></p>
 <div class="wallet">Wallet balance: <b id="bal">...</b></div>
+<button id="addbtn" class="alt">Add money</button>
+
+<div id="fund" class="card" style="display:none">
+<b>Add money to your wallet</b>
+<p>1. Send money to this account:</p>
+<div>Bank: <b id="bk"></b></div>
+<div>Account number: <b id="an"></b></div>
+<div>Account name: <b id="ah"></b></div>
+<p>2. Then fill this form:</p>
+<label>Amount sent (₦)</label>
+<input id="famt" type="number" placeholder="1000">
+<label>Name of the sender (as on your bank app)</label>
+<input id="fname" type="text" placeholder="Your name">
+<button id="send">I have sent the money</button>
+<p><b>Your requests</b></p>
+<div id="reqs"></div>
+</div>
+
 <label>Network</label>
 <select id="net">
 <option>MTN</option>
@@ -55,8 +75,13 @@ button:disabled{background:#999}
 <script>
 var sb=supabase.createClient("https://iomxvvqyiwggevrwsefr.supabase.co","sb_publishable_MU02XxqcfZgBunXhttTlqQ_nm7SAOW1");
 var API="https://alpha-topup-backend-qdef.vercel.app/api/buy";
+var BANK={name:"YOUR BANK NAME",number:"YOUR ACCOUNT NUMBER",holder:"YOUR ACCOUNT NAME"};
 function $(i){return document.getElementById(i)}
 function say(t,c){$("msg").style.color=c||"#555";$("msg").textContent=t}
+
+$("bk").textContent=BANK.name;
+$("an").textContent=BANK.number;
+$("ah").textContent=BANK.holder;
 
 function show(s){
   if(s){
@@ -64,6 +89,7 @@ function show(s){
     $("app").style.display="block";
     $("who").textContent=s.user.email;
     loadBal();
+    loadReqs();
   }else{
     $("auth").style.display="block";
     $("app").style.display="none";
@@ -73,6 +99,18 @@ function show(s){
 async function loadBal(){
   var r=await sb.from("wallets").select("balance").maybeSingle();
   $("bal").textContent=r.data?"₦"+Number(r.data.balance).toLocaleString():"₦0";
+}
+
+async function loadReqs(){
+  var r=await sb.from("funding_requests").select("amount,status").order("created_at",{ascending:false}).limit(5);
+  var box=$("reqs");
+  box.innerHTML="";
+  (r.data||[]).forEach(function(x){
+    var d=document.createElement("div");
+    d.className="req";
+    d.textContent="₦"+Number(x.amount).toLocaleString()+" - "+x.status;
+    box.appendChild(d);
+  });
 }
 
 $("login").onclick=async function(){
@@ -97,6 +135,28 @@ $("logout").onclick=async function(){
   show(null);
 };
 
+$("addbtn").onclick=function(){
+  var f=$("fund");
+  f.style.display=f.style.display==="none"?"block":"none";
+};
+
+$("send").onclick=async function(){
+  var a=Number($("famt").value);
+  var n=$("fname").value.trim();
+  if(!(a>=100&&a<=50000)||!n){
+    say("Enter an amount from 100 to 50,000 and the sender name","#c00");
+    return;
+  }
+  $("send").disabled=true;
+  var r=await sb.from("funding_requests").insert({amount:a,sender_name:n});
+  $("send").disabled=false;
+  if(r.error){say(r.error.message,"#c00");return}
+  say("Request sent. Your wallet will be updated after we confirm your transfer.","#0a5");
+  $("famt").value="";
+  $("fname").value="";
+  loadReqs();
+};
+
 $("btn").onclick=async function(){
   var s=(await sb.auth.getSession()).data.session;
   if(!s){show(null);return}
@@ -109,15 +169,4 @@ $("btn").onclick=async function(){
       body:JSON.stringify({network:$("net").value,phone:$("phone").value,amount:$("amt").value})
     });
     var d=await r.json();
-    if(d.ok){say(d.message,"#0a5")}else{say(d.error||"Something went wrong","#c00")}
-  }catch(e){
-    say("Network error. Try again.","#c00");
-  }
-  $("btn").disabled=false;
-  loadBal();
-};
-
-sb.auth.getSession().then(function(r){show(r.data.session)});
-</script>
-</body>
-</html>
+    if(d.ok){say(d.m
