@@ -41,7 +41,14 @@ button:disabled{background:#999}
 <button id="addbtn" class="alt">Add money</button>
 
 <div id="fund" class="card" style="display:none">
-<b>Add money to your wallet</b>
+<b>Pay online</b>
+<label>Amount (₦)</label>
+<input id="pamt" type="number" placeholder="1000">
+<button id="paybtn">Pay with Paystack</button>
+
+<hr style="margin:24px 0;border:0;border-top:1px solid #eee">
+
+<b>Or send money to our account</b>
 <p>1. Send money to this account:</p>
 <div>Bank: <b id="bk"></b></div>
 <div>Account number: <b id="an"></b></div>
@@ -51,7 +58,7 @@ button:disabled{background:#999}
 <input id="famt" type="number" placeholder="1000">
 <label>Name of the sender (as on your bank app)</label>
 <input id="fname" type="text" placeholder="Your name">
-<button id="send">I have sent the money</button>
+<button id="send" class="alt">I have sent the money</button>
 <p><b>Your requests</b></p>
 <div id="reqs"></div>
 </div>
@@ -72,7 +79,7 @@ button:disabled{background:#999}
 </div>
 
 <div id="msg"></div>
-<p class="tag" style="margin-top:30px">Version 3</p>
+<p class="tag" style="margin-top:30px">Version 4</p>
 
 <script>
 function $(i){return document.getElementById(i)}
@@ -84,6 +91,8 @@ window.addEventListener("unhandledrejection",function(e){
 
 var sb=supabase.createClient("https://iomxvvqyiwggevrwsefr.supabase.co","sb_publishable_MU02XxqcfZgBunXhttTlqQ_nm7SAOW1");
 var API="https://alpha-topup-backend-qdef.vercel.app/api/buy";
+var FUND_API="https://alpha-topup-backend-qdef.vercel.app/api/fund";
+var VERIFY_API="https://alpha-topup-backend-qdef.vercel.app/api/verify";
 var BANK={name:"YOUR BANK NAME",number:"YOUR ACCOUNT NUMBER",holder:"YOUR ACCOUNT NAME"};
 
 $("bk").textContent=BANK.name;
@@ -155,6 +164,31 @@ $("addbtn").onclick=function(){
   f.style.display=f.style.display==="none"?"block":"none";
 };
 
+$("paybtn").onclick=async function(){
+  var a=Number($("pamt").value);
+  if(!(a>=100&&a<=50000)){
+    say("Enter an amount from 100 to 50,000","#c00");
+    return;
+  }
+  var s=(await sb.auth.getSession()).data.session;
+  if(!s){show(null);return}
+  $("paybtn").disabled=true;
+  say("Please wait...");
+  try{
+    var r=await fetch(FUND_API,{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.access_token},
+      body:JSON.stringify({amount:a})
+    });
+    var d=await r.json();
+    if(d.ok&&d.url){window.location.href=d.url;return}
+    say(d.error||"Could not start payment","#c00");
+  }catch(e){
+    say("Network error. Try again.","#c00");
+  }
+  $("paybtn").disabled=false;
+};
+
 $("send").onclick=async function(){
   var a=Number($("famt").value);
   var n=$("fname").value.trim();
@@ -192,7 +226,31 @@ $("btn").onclick=async function(){
   loadBal();
 };
 
-sb.auth.getSession().then(function(r){show(r.data.session)});
+async function checkReturn(){
+  var ref=new URLSearchParams(location.search).get("reference");
+  if(!ref)return;
+  history.replaceState(null,"",location.pathname);
+  say("Checking your payment...");
+  try{
+    var r=await fetch(VERIFY_API,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({reference:ref})
+    });
+    var d=await r.json();
+    if(d.ok&&d.credited>0)say("Payment received. Your wallet has been updated.","#0a5");
+    else if(d.ok)say("Payment already received.","#0a5");
+    else say("Payment not completed. Status: "+(d.status||d.error||"unknown"),"#c00");
+  }catch(e){
+    say("Could not check the payment. Refresh the page.","#c00");
+  }
+  loadBal();
+}
+
+sb.auth.getSession().then(function(r){
+  show(r.data.session);
+  checkReturn();
+});
 </script>
 </body>
 </html>
