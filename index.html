@@ -63,6 +63,11 @@ button:disabled{background:#999}
 <div id="reqs"></div>
 </div>
 
+<label>What do you want to buy?</label>
+<select id="kind">
+<option value="airtime">Airtime</option>
+<option value="data">Data</option>
+</select>
 <label>Network</label>
 <select id="net">
 <option>MTN</option>
@@ -72,14 +77,20 @@ button:disabled{background:#999}
 </select>
 <label>Phone number</label>
 <input id="phone" type="tel" placeholder="08012345678">
+<div id="airbox">
 <label>Amount (₦)</label>
 <input id="amt" type="number" placeholder="100">
+</div>
+<div id="databox" style="display:none">
+<label>Data plan</label>
+<select id="plan"><option value="">Choose a plan</option></select>
+</div>
 <button id="btn">Buy Airtime</button>
 <button id="logout" class="alt">Log out</button>
 </div>
 
 <div id="msg"></div>
-<p class="tag" style="margin-top:30px">Version 4</p>
+<p class="tag" style="margin-top:30px">Version 5</p>
 
 <script>
 function $(i){return document.getElementById(i)}
@@ -90,9 +101,12 @@ window.addEventListener("unhandledrejection",function(e){
 });
 
 var sb=supabase.createClient("https://iomxvvqyiwggevrwsefr.supabase.co","sb_publishable_MU02XxqcfZgBunXhttTlqQ_nm7SAOW1");
-var API="https://alpha-topup-backend-qdef.vercel.app/api/buy";
-var FUND_API="https://alpha-topup-backend-qdef.vercel.app/api/fund";
-var VERIFY_API="https://alpha-topup-backend-qdef.vercel.app/api/verify";
+var HOST="https://alpha-topup-backend-qdef.vercel.app/api/";
+var API=HOST+"buy";
+var DATA_API=HOST+"buydata";
+var PLANS_API=HOST+"plans";
+var FUND_API=HOST+"fund";
+var VERIFY_API=HOST+"verify";
 var BANK={name:"YOUR BANK NAME",number:"YOUR ACCOUNT NUMBER",holder:"YOUR ACCOUNT NAME"};
 
 $("bk").textContent=BANK.name;
@@ -206,16 +220,64 @@ $("send").onclick=async function(){
   loadReqs();
 };
 
+function refreshKind(){
+  var isData=$("kind").value==="data";
+  $("airbox").style.display=isData?"none":"block";
+  $("databox").style.display=isData?"block":"none";
+  $("btn").textContent=isData?"Buy Data":"Buy Airtime";
+  if(isData)loadPlans();
+}
+
+async function loadPlans(){
+  var sel=$("plan");
+  sel.innerHTML="";
+  var o=document.createElement("option");
+  o.value="";
+  o.textContent="Loading plans...";
+  sel.appendChild(o);
+  try{
+    var r=await fetch(PLANS_API+"?network="+encodeURIComponent($("net").value));
+    var d=await r.json();
+    sel.innerHTML="";
+    var first=document.createElement("option");
+    first.value="";
+    first.textContent="Choose a plan";
+    sel.appendChild(first);
+    (d.plans||[]).forEach(function(p){
+      var op=document.createElement("option");
+      op.value=p.code;
+      op.textContent=p.name+" - ₦"+Number(p.price).toLocaleString();
+      sel.appendChild(op);
+    });
+    if(!(d.plans&&d.plans.length))say("No plans found for this network","#c00");
+  }catch(e){
+    say("Could not load plans. Try again.","#c00");
+  }
+}
+
+$("kind").onchange=refreshKind;
+$("net").onchange=function(){
+  if($("kind").value==="data")loadPlans();
+};
+
 $("btn").onclick=async function(){
   var s=(await sb.auth.getSession()).data.session;
   if(!s){show(null);return}
+  var isData=$("kind").value==="data";
+  var payload;
+  if(isData){
+    payload={network:$("net").value,phone:$("phone").value,code:$("plan").value};
+    if(!payload.code){say("Choose a data plan","#c00");return}
+  }else{
+    payload={network:$("net").value,phone:$("phone").value,amount:$("amt").value};
+  }
   $("btn").disabled=true;
   say("Please wait...");
   try{
-    var r=await fetch(API,{
+    var r=await fetch(isData?DATA_API:API,{
       method:"POST",
       headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.access_token},
-      body:JSON.stringify({network:$("net").value,phone:$("phone").value,amount:$("amt").value})
+      body:JSON.stringify(payload)
     });
     var d=await r.json();
     if(d.ok){say(d.message,"#0a5")}else{say(d.error||"Something went wrong","#c00")}
