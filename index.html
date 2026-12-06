@@ -15,7 +15,6 @@ button.alt{background:#fff;color:#0a5;border:1px solid #0a5}
 button:disabled{background:#999}
 .wallet{background:#fff;border-radius:8px;padding:14px;margin-top:12px;text-align:center}
 .card{background:#fff;border-radius:8px;padding:14px;margin-top:12px}
-.req{padding:6px 0;border-bottom:1px solid #eee}
 #who{text-align:center;color:#555;word-break:break-all}
 #msg{margin-top:20px;text-align:center;font-weight:bold;word-break:break-word}
 </style>
@@ -41,26 +40,11 @@ button:disabled{background:#999}
 <button id="addbtn" class="alt">Add money</button>
 
 <div id="fund" class="card" style="display:none">
-<b>Pay online</b>
+<b>Add money to your wallet</b>
+<p style="color:#555;margin:6px 0 0">Pay with card, bank transfer or USSD. Your wallet is updated automatically.</p>
 <label>Amount (₦)</label>
 <input id="pamt" type="number" placeholder="1000">
 <button id="paybtn">Pay with Paystack</button>
-
-<hr style="margin:24px 0;border:0;border-top:1px solid #eee">
-
-<b>Or send money to our account</b>
-<p>1. Send money to this account:</p>
-<div>Bank: <b id="bk"></b></div>
-<div>Account number: <b id="an"></b></div>
-<div>Account name: <b id="ah"></b></div>
-<p>2. Then fill this form:</p>
-<label>Amount sent (₦)</label>
-<input id="famt" type="number" placeholder="1000">
-<label>Name of the sender (as on your bank app)</label>
-<input id="fname" type="text" placeholder="Your name">
-<button id="send" class="alt">I have sent the money</button>
-<p><b>Your requests</b></p>
-<div id="reqs"></div>
 </div>
 
 <label>What do you want to buy?</label>
@@ -90,7 +74,7 @@ button:disabled{background:#999}
 </div>
 
 <div id="msg"></div>
-<p class="tag" style="margin-top:30px">Version 5</p>
+<p class="tag" style="margin-top:30px">Version 6</p>
 
 <script>
 function $(i){return document.getElementById(i)}
@@ -107,11 +91,6 @@ var DATA_API=HOST+"buydata";
 var PLANS_API=HOST+"plans";
 var FUND_API=HOST+"fund";
 var VERIFY_API=HOST+"verify";
-var BANK={name:"YOUR BANK NAME",number:"YOUR ACCOUNT NUMBER",holder:"YOUR ACCOUNT NAME"};
-
-$("bk").textContent=BANK.name;
-$("an").textContent=BANK.number;
-$("ah").textContent=BANK.holder;
 
 $("showp").onchange=function(){
   $("pass").type=this.checked?"text":"password";
@@ -123,7 +102,6 @@ function show(s){
     $("app").style.display="block";
     $("who").textContent=s.user.email;
     loadBal();
-    loadReqs();
   }else{
     $("auth").style.display="block";
     $("app").style.display="none";
@@ -133,18 +111,6 @@ function show(s){
 async function loadBal(){
   var r=await sb.from("wallets").select("balance").maybeSingle();
   $("bal").textContent=r.data?"₦"+Number(r.data.balance).toLocaleString():"₦0";
-}
-
-async function loadReqs(){
-  var r=await sb.from("funding_requests").select("amount,status").order("created_at",{ascending:false}).limit(5);
-  var box=$("reqs");
-  box.innerHTML="";
-  (r.data||[]).forEach(function(x){
-    var d=document.createElement("div");
-    d.className="req";
-    d.textContent="₦"+Number(x.amount).toLocaleString()+" - "+x.status;
-    box.appendChild(d);
-  });
 }
 
 $("login").onclick=async function(){
@@ -201,23 +167,6 @@ $("paybtn").onclick=async function(){
     say("Network error. Try again.","#c00");
   }
   $("paybtn").disabled=false;
-};
-
-$("send").onclick=async function(){
-  var a=Number($("famt").value);
-  var n=$("fname").value.trim();
-  if(!(a>=100&&a<=50000)||!n){
-    say("Enter an amount from 100 to 50,000 and the sender name","#c00");
-    return;
-  }
-  $("send").disabled=true;
-  var r=await sb.from("funding_requests").insert({amount:a,sender_name:n});
-  $("send").disabled=false;
-  if(r.error){say(r.error.message,"#c00");return}
-  say("Request sent. Your wallet will be updated after we confirm your transfer.","#0a5");
-  $("famt").value="";
-  $("fname").value="";
-  loadReqs();
 };
 
 function refreshKind(){
