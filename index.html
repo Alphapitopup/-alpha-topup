@@ -15,6 +15,7 @@ button.alt{background:#fff;color:#0a5;border:1px solid #0a5}
 button:disabled{background:#999}
 .wallet{background:#fff;border-radius:8px;padding:14px;margin-top:12px;text-align:center}
 .card{background:#fff;border-radius:8px;padding:14px;margin-top:12px}
+.req{padding:8px 0;border-bottom:1px solid #eee}
 #who{text-align:center;color:#555;word-break:break-all}
 #msg{margin-top:20px;text-align:center;font-weight:bold;word-break:break-word}
 </style>
@@ -47,6 +48,9 @@ button:disabled{background:#999}
 <button id="paybtn">Pay with Paystack</button>
 </div>
 
+<button id="histbtn" class="alt">History</button>
+<div id="hist" class="card" style="display:none"></div>
+
 <label>What do you want to buy?</label>
 <select id="kind">
 <option value="airtime">Airtime</option>
@@ -74,7 +78,7 @@ button:disabled{background:#999}
 </div>
 
 <div id="msg"></div>
-<p class="tag" style="margin-top:30px">Version 6</p>
+<p class="tag" style="margin-top:30px">Version 7</p>
 
 <script>
 function $(i){return document.getElementById(i)}
@@ -112,6 +116,47 @@ async function loadBal(){
   var r=await sb.from("wallets").select("balance").maybeSingle();
   $("bal").textContent=r.data?"₦"+Number(r.data.balance).toLocaleString():"₦0";
 }
+
+async function loadHist(){
+  var r=await sb.from("transactions").select("type,amount,status,details,created_at").order("created_at",{ascending:false}).limit(20);
+  var box=$("hist");
+  box.innerHTML="";
+  var h=document.createElement("b");
+  h.textContent="Recent activity";
+  box.appendChild(h);
+  var rows=r.data||[];
+  if(!rows.length){
+    var e=document.createElement("p");
+    e.textContent="No activity yet.";
+    box.appendChild(e);
+    return;
+  }
+  rows.forEach(function(x){
+    var d=document.createElement("div");
+    d.className="req";
+    var plus=(x.type==="funding"||x.type==="refund"||x.type==="test_credit");
+    var title=x.details||(x.type==="funding"?"Wallet funding":x.type==="refund"?"Refund":x.type==="test_credit"?"Test credit":"Purchase");
+    var line=document.createElement("div");
+    line.textContent=title;
+    var sub=document.createElement("div");
+    sub.style.color="#555";
+    sub.style.fontSize="14px";
+    sub.textContent=(plus?"+":"-")+"₦"+Number(x.amount).toLocaleString()+" - "+x.status+" - "+new Date(x.created_at).toLocaleString();
+    d.appendChild(line);
+    d.appendChild(sub);
+    box.appendChild(d);
+  });
+}
+
+$("histbtn").onclick=function(){
+  var h=$("hist");
+  if(h.style.display==="none"){
+    h.style.display="block";
+    loadHist();
+  }else{
+    h.style.display="none";
+  }
+};
 
 $("login").onclick=async function(){
   say("Please wait...");
@@ -235,6 +280,7 @@ $("btn").onclick=async function(){
   }
   $("btn").disabled=false;
   loadBal();
+  if($("hist").style.display!=="none")loadHist();
 };
 
 async function checkReturn(){
