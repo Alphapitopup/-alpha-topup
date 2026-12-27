@@ -16,6 +16,8 @@ button:disabled{background:#999}
 .wallet{background:#fff;border-radius:8px;padding:14px;margin-top:12px;text-align:center}
 .card{background:#fff;border-radius:8px;padding:14px;margin-top:12px}
 .req{padding:8px 0;border-bottom:1px solid #eee}
+.note{font-size:14px;color:#555;text-align:center}
+a{color:#0a5}
 #who{text-align:center;color:#555;word-break:break-all}
 #msg{margin-top:20px;text-align:center;font-weight:bold;word-break:break-word}
 </style>
@@ -33,6 +35,7 @@ button:disabled{background:#999}
 <label style="font-weight:normal"><input id="showp" type="checkbox" style="width:auto;margin-right:8px">Show password</label>
 <button id="login">Log in</button>
 <button id="signup" class="alt">Create account</button>
+<p class="note">By creating an account you agree to our <a href="privacy.html">Privacy Policy and Terms</a>.</p>
 </div>
 
 <div id="app" style="display:none">
@@ -78,7 +81,11 @@ button:disabled{background:#999}
 </div>
 
 <div id="msg"></div>
-<p class="tag" style="margin-top:30px">Version 7</p>
+<p class="note" style="margin-top:30px">
+<a href="privacy.html">Privacy Policy and Terms</a><br>
+Support: <a href="mailto:Alphatopup00@gmail.com">Alphatopup00@gmail.com</a><br>
+Version 8
+</p>
 
 <script>
 function $(i){return document.getElementById(i)}
